@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "KIIT Campus Companion",
+    "slug": "kiit-campus-companion",
+    "version": "1.0.0",
+    "scheme": "kiitcampus",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-status-bar",
+      "expo-notifications",
+      "expo-image",
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow KIIT Companion to select your profile photo.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "android": {
+      "package": "com.kiitcampuscompanion.unofficial",
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.kiitcampuscompanion.unofficial",
+      "supportsTablet": true
+    }
+  }
+}

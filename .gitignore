@@ -1,0 +1,23 @@
+node_modules/
+.expo/
+dist/
+expo-env.d.ts
+coverage/
+.env
+.env.*
+!.env.example
+
+# Hosting caches and private native signing material
+.firebase/
+.vercel/
+firebase-debug.log*
+firestore-debug.log*
+credentials.json
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+
+# Native Firebase Android configuration is supplied by EAS or locally.
+google-services.json

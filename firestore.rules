@@ -1,0 +1,277 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verifiedKiitUser() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email.matches('^[^@ ]+@[kK][iI][iI][tT][.][aA][cC][.][iI][nN]$')
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function ownsData(uid) {
+      return verifiedKiitUser() && request.auth.uid == uid;
+    }
+
+    function accountRole() {
+      let role = request.auth.token.get('role', 'student');
+      return role in ['admin', 'cr'] ? role : 'student';
+    }
+
+    function admin() {
+      return verifiedKiitUser() && accountRole() == 'admin';
+    }
+
+    function exactFields(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+
+    function nonempty(value) {
+      return value is string && value.size() > 0;
+    }
+
+    function httpsUrl(value) {
+      return value is string && value.matches('^https://.+$');
+    }
+
+    function positiveInteger(value) {
+      return value is int && value > 0;
+    }
+
+    function validProfile(data) {
+      let fields = ['name', 'rollNo', 'collegeEmail', 'personalEmail', 'phone', 'photoURL',
+        'program', 'branch', 'year', 'semester', 'section', 'themePref', 'role'];
+      return exactFields(data, fields)
+        && nonempty(data.name) && nonempty(data.rollNo) && nonempty(data.collegeEmail)
+        && data.personalEmail is string && data.phone is string
+        && (data.photoURL == '' || httpsUrl(data.photoURL))
+        && nonempty(data.program) && nonempty(data.branch) && nonempty(data.section)
+        && positiveInteger(data.year) && positiveInteger(data.semester)
+        && data.themePref in ['system', 'light', 'dark']
+        && data.role in ['student', 'admin', 'cr'];
+    }
+
+    function ownsProfileIdentity(data) {
+      return data.collegeEmail == request.auth.token.email.lower()
+        && data.role == accountRole();
+    }
+
+    function rosterKey() {
+      return request.auth.token.email.lower().split('@')[0];
+    }
+
+    function validAcademic(data) {
+      return exactFields(data, ['name', 'program', 'branch', 'year', 'semester', 'section'])
+        && nonempty(data.name) && nonempty(data.program) && nonempty(data.branch)
+        && positiveInteger(data.year) && positiveInteger(data.semester) && nonempty(data.section);
+    }
+
+    function matchesDirectory(data) {
+      let path = /databases/$(database)/documents/studentDirectory/$(rosterKey());
+      return !exists(path) || directoryFieldsMatch(data, get(path).data);
+    }
+
+    function directoryFieldsMatch(data, record) {
+      return data.name == record.name && data.program == record.program
+        && data.branch == record.branch && data.year == record.year
+        && data.semester == record.semester && data.section == record.section;
+    }
+
+    match /studentDirectory/{rollNo} {
+      allow get: if admin() || (verifiedKiitUser() && rollNo == rosterKey());
+      allow list: if admin();
+      allow create, update: if admin() && validAcademic(request.resource.data);
+      allow delete: if admin();
+    }
+
+    function validProfileRequest(data, uid) {
+      return exactFields(data, ['uid', 'rollNo', 'collegeEmail', 'academic', 'reason', 'status', 'submittedAt'])
+        && data.uid == uid && nonempty(data.rollNo) && nonempty(data.collegeEmail)
+        && validAcademic(data.academic) && nonempty(data.reason)
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.submittedAt is string;
+    }
+
+    match /profileRequests/{uid} {
+      allow get: if ownsData(uid) || admin();
+      allow list: if admin();
+      allow create, update: if (ownsData(uid) && validProfileRequest(request.resource.data, uid)
+        && request.resource.data.rollNo == rosterKey()
+        && request.resource.data.collegeEmail == request.auth.token.email.lower()
+        && request.resource.data.status == 'pending'
+        && (!exists(/databases/$(database)/documents/profileRequests/$(uid))
+          || request.resource.data.submittedAt != resource.data.submittedAt))
+        || (admin() && validProfileRequest(request.resource.data, uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && resource.data.status == 'pending' && request.resource.data.status in ['approved', 'rejected']);
+    }
+
+    match /users/{uid} {
+      // Even administrators cannot read another user's private contact details.
+      allow read: if ownsData(uid);
+      allow create: if ownsData(uid) && validProfile(request.resource.data)
+        && ownsProfileIdentity(request.resource.data) && matchesDirectory(request.resource.data)
+        && request.resource.data.rollNo == request.auth.token.email.split('@')[0];
+      allow update: if (ownsData(uid) && validProfile(request.resource.data)
+        && ownsProfileIdentity(request.resource.data) && matchesDirectory(request.resource.data)
+        && request.resource.data.rollNo == resource.data.rollNo
+        && request.resource.data.collegeEmail == resource.data.collegeEmail)
+        || (admin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rollNo'])
+          && nonempty(request.resource.data.rollNo));
+
+      match /semesters/{semester} {
+        allow read, delete: if ownsData(uid);
+        allow create, update: if ownsData(uid)
+          && semester.matches('^[1-9][0-9]*$')
+          && exactFields(request.resource.data, ['courses'])
+          && request.resource.data.courses is list;
+      }
+
+      match /eventReminders/{eventId} {
+        allow read, delete: if ownsData(uid);
+        allow create, update: if ownsData(uid)
+          && exactFields(request.resource.data, ['remindAt', 'offsetMinutes', 'notificationId'])
+          && request.resource.data.remindAt is timestamp
+          && request.resource.data.offsetMinutes in [15, 60, 1440]
+          && request.resource.data.notificationId is string;
+      }
+
+      match /eventPushTokens/{deviceId} {
+        allow read, delete: if ownsData(uid);
+        allow create, update: if ownsData(uid)
+          && exactFields(request.resource.data, ['token', 'updatedAt'])
+          && request.resource.data.token is string
+          && request.resource.data.token.matches('^(ExpoPushToken|ExponentPushToken)\\[[A-Za-z0-9_-]+\\]$')
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      match /recent/{document} {
+        allow read, delete: if ownsData(uid) && document == 'activity';
+        allow create, update: if ownsData(uid) && document == 'activity'
+          && exactFields(request.resource.data, ['items'])
+          && request.resource.data.items is list && request.resource.data.items.size() <= 20;
+      }
+
+      // Legacy notes remain private and accessible through their existing routes.
+      match /notes/{noteId} {
+        allow read, delete: if ownsData(uid);
+        allow create: if ownsData(uid) && validNote(request.resource.data);
+        allow update: if ownsData(uid) && validNote(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+      }
+
+      // The earlier timetable remains readable during migration to shared schedules.
+      match /timetable/{subjectId} {
+        allow read: if ownsData(uid);
+      }
+    }
+
+    function validNote(data) {
+      return exactFields(data, ['title', 'subject', 'content', 'createdAt'])
+        && data.title is string && data.subject is string && data.content is string
+        && data.createdAt is string;
+    }
+
+    function validSlot(data) {
+      return exactFields(data, ['day', 'startTime', 'endTime', 'subjectCode', 'subjectName', 'faculty', 'room', 'type'])
+        && data.day is int && data.day >= 0 && data.day <= 6
+        && data.startTime is string && data.startTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && data.endTime is string && data.endTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && data.startTime < data.endTime
+        && nonempty(data.subjectCode) && nonempty(data.subjectName)
+        && nonempty(data.faculty) && nonempty(data.room)
+        && data.type in ['theory', 'lab'];
+    }
+
+    match /timetables/{group} {
+      allow read: if verifiedKiitUser();
+      allow write: if admin();
+      match /slots/{id} {
+        allow read: if verifiedKiitUser();
+        allow create, update: if admin() && validSlot(request.resource.data);
+        allow delete: if admin();
+      }
+    }
+
+    function validSubject(data) {
+      return exactFields(data, ['name', 'credits', 'semester', 'branches'])
+        && nonempty(data.name) && data.credits is number && data.credits >= 0
+        && positiveInteger(data.semester) && data.branches is list;
+    }
+
+    match /subjects/{subjectCode} {
+      allow read: if verifiedKiitUser();
+      allow create, update: if admin() && validSubject(request.resource.data);
+      allow delete: if admin();
+    }
+
+    match /eventSeries/{seriesId} {
+      allow read: if verifiedKiitUser();
+      allow create, update: if admin()
+        && exactFields(request.resource.data, ['name', 'about', 'coverImage'])
+        && nonempty(request.resource.data.name) && request.resource.data.about is string
+        && (request.resource.data.coverImage == '' || httpsUrl(request.resource.data.coverImage));
+      allow delete: if admin();
+    }
+
+    function validEvent(data) {
+      return exactFields(data, ['seriesId', 'year', 'title', 'startAt', 'endAt', 'venue', 'description', 'media', 'status', 'createdBy'])
+        && nonempty(data.seriesId) && positiveInteger(data.year) && nonempty(data.title)
+        && data.startAt is timestamp && data.endAt is timestamp && data.startAt <= data.endAt
+        && nonempty(data.venue) && data.description is string && data.media is list
+        && data.status in ['upcoming', 'ongoing', 'completed'] && nonempty(data.createdBy);
+    }
+
+    match /events/{eventId} {
+      allow read: if verifiedKiitUser();
+      allow create, update: if admin() && validEvent(request.resource.data);
+      allow delete: if admin();
+    }
+
+    match /eventAnnouncements/{eventId} {
+      allow read: if verifiedKiitUser();
+      allow create: if admin()
+        && exactFields(request.resource.data, ['title', 'venue', 'publishedAt'])
+        && nonempty(request.resource.data.title) && nonempty(request.resource.data.venue)
+        && request.resource.data.publishedAt == request.time
+        && existsAfter(/databases/$(database)/documents/events/$(eventId));
+    }
+
+    function validPyq(data) {
+      return data.keys().hasAll(['subjectCode', 'subjectName', 'semester', 'branches', 'examType', 'year', 'fileUrl', 'status', 'uploadedBy'])
+        && data.keys().hasOnly(['subjectCode', 'subjectName', 'semester', 'branches', 'examType', 'year', 'fileUrl', 'status', 'uploadedBy', 'term', 'setNumber'])
+        && (!('term' in data) || data.term in ['spring', 'autumn'])
+        && (!('setNumber' in data) || positiveInteger(data.setNumber))
+        && nonempty(data.subjectCode) && nonempty(data.subjectName)
+        && positiveInteger(data.semester) && data.branches is list
+        && data.examType in ['mid', 'end'] && positiveInteger(data.year)
+        && httpsUrl(data.fileUrl) && data.status in ['pending', 'approved'] && nonempty(data.uploadedBy);
+    }
+
+    match /pyqs/{id} {
+      allow read: if verifiedKiitUser()
+        && (admin() || resource.data.status == 'approved' || resource.data.uploadedBy == request.auth.uid);
+      allow create: if verifiedKiitUser() && validPyq(request.resource.data)
+        && (admin() || (request.resource.data.status == 'pending' && request.resource.data.uploadedBy == request.auth.uid));
+      allow update: if admin() && validPyq(request.resource.data);
+      allow delete: if admin();
+    }
+
+    function validRequest(data) {
+      return exactFields(data, ['branch', 'semester', 'section', 'requestedBy', 'status', 'createdAt'])
+        && nonempty(data.branch) && positiveInteger(data.semester) && nonempty(data.section)
+        && nonempty(data.requestedBy) && data.status in ['pending', 'completed'] && data.createdAt is timestamp;
+    }
+
+    match /requests/{id} {
+      allow read: if verifiedKiitUser() && (admin() || resource.data.requestedBy == request.auth.uid);
+      allow create: if verifiedKiitUser() && validRequest(request.resource.data)
+        && request.resource.data.requestedBy == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update: if admin() && validRequest(request.resource.data);
+      allow delete: if admin();
+    }
+  }
+}
