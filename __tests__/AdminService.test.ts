@@ -1,5 +1,5 @@
 jest.mock('firebase/auth', () => ({ getIdTokenResult: jest.fn() }));
-jest.mock('firebase/firestore', () => ({
+jest.mock('../src/services/campusApi', () => ({
   collection: jest.fn(), doc: jest.fn((_db, ...parts: string[]) => parts.join('/')),
   getDocsFromServer: jest.fn(), writeBatch: jest.fn(), runTransaction: jest.fn(),
 }));
@@ -9,7 +9,7 @@ jest.mock('../src/services/firestoreAccess', () => ({
 jest.mock('../src/services/FirestoreCampusRecords', () => ({ createCampusRecordsRepository: jest.fn(() => ({})) }));
 
 import { getIdTokenResult, type IdTokenResult } from 'firebase/auth';
-import { runTransaction, writeBatch, type Transaction, type WriteBatch } from 'firebase/firestore';
+import { runTransaction, writeBatch, type Transaction, type WriteBatch } from '../src/services/campusApi';
 import { createAdminService } from '../src/services/AdminService';
 import type { CatalogSubject, Pyq } from '../src/models/CampusRecords';
 import { csvTemplate, previewTimetable, validImportRecords } from '../src/utils/adminCsv';

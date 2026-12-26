@@ -3,7 +3,7 @@ import {
   addNotificationResponseReceivedListener, clearLastNotificationResponseAsync, getExpoPushTokenAsync,
   getLastNotificationResponseAsync, scheduleNotificationAsync, unregisterForNotificationsAsync,
 } from 'expo-notifications';
-import { deleteDoc, doc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { deleteDoc, doc, runTransaction, serverTimestamp } from './campusApi';
 import type { EventAnnouncement } from '../models/CampusRecords';
 import { isDocumentSegment } from '../utils/recordValidation';
 import { getCampusFirestore } from './firestoreAccess';

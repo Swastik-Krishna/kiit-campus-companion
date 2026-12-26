@@ -1,11 +1,11 @@
 jest.mock('firebase/auth', () => ({ getIdTokenResult: jest.fn(async () => ({ claims: {} })) }));
-jest.mock('firebase/firestore', () => ({
+jest.mock('../src/services/campusApi', () => ({
   doc: jest.fn((_db, ...parts: string[]) => parts.join('/')), runTransaction: jest.fn(),
 }));
 jest.mock('../src/services/firestoreAccess', () => ({
   getCampusFirestore: jest.fn(() => 'db'), requireCampusUser: jest.fn(() => ({ uid: 'student', email: '1234@kiit.ac.in', displayName: 'Google Student', photoURL: null })),
 }));
-import { runTransaction, type Transaction } from 'firebase/firestore';
+import { runTransaction, type Transaction } from '../src/services/campusApi';
 import { createFirestoreProfileService } from '../src/services/FirestoreProfileService';
 import type { StudentProfile } from '../src/models/StudentProfile';
 

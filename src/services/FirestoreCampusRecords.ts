@@ -1,7 +1,7 @@
 import {
   collection, deleteDoc, doc, getDocFromServer, getDocsFromServer, query, runTransaction,
   serverTimestamp, setDoc, Timestamp, updateDoc, where, type DocumentData, type Query,
-} from 'firebase/firestore';
+} from './campusApi';
 import type { CampusRecordsRepository } from './CampusRecordsRepository';
 import { getCampusFirestore } from './firestoreAccess';
 import { isEvent } from '../utils/campusRecords';
@@ -52,7 +52,7 @@ export function createCampusRecordsRepository(uid: string): CampusRecordsReposit
       const target = doc(db(), 'requests', encodeURIComponent(uid) + '_' + groupId);
       const alreadySent = async () => {
         const snapshot = await getDocFromServer(target);
-        return snapshot.exists() && snapshot.data().requestedBy === uid;
+        return snapshot.exists() && snapshot.data()?.requestedBy === uid;
       };
       if (await alreadySent().catch(() => false)) return target.id;
       try {

@@ -2,6 +2,21 @@
 
 KIIT Companion is an unofficial student companion for iOS, Android and the web, built from one React Native/Expo codebase using Expo Router and strict TypeScript. It uses local account-scoped caches and queues with Firebase synchronization.
 
+## Campus data API
+
+All campus data services use the Node.js 24 JavaScript server in `server.mjs`.
+The Expo client retains Firebase Google login. The server sends the caller's Firebase ID token to Firestore so existing security rules, indexes, stored data and event triggers still apply. No service account is needed.
+
+Run `node --test server.test.mjs` and start the API in a separate terminal before starting Expo.
+
+```sh
+FIREBASE_PROJECT_ID=your-project-id WEB_ORIGIN=http://localhost:8081 node server.mjs
+```
+
+Set EXPO_PUBLIC_CAMPUS_API_URL in the Expo environment to http://127.0.0.1:4173 locally. Set WEB_ORIGIN to the exact Expo web origin. For phones use a reachable HTTPS server URL. HOST and PORT default to 127.0.0.1 and 4173. For hosting, configure HOST=0.0.0.0 behind HTTPS, enforce rate limits at the proxy and keep Authorization headers out of logs. Restart Expo after changing its environment. Use the same Firebase project on both sides.
+
+Before release test login, profile reconciliation, a notes edit, offline retry, student access denial for admin imports and an admin batch against a staging project.
+
 ## Features
 
 | Feature | What it does |

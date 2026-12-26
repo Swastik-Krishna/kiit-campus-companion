@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDocsFromServer, setDoc, Timestamp } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocsFromServer, setDoc, Timestamp } from './campusApi';
 import { isEvent, isNote, isSubject } from '../utils/campusRecords';
 import { getCampusDate } from '../utils/events';
 import { isCampusEvent } from '../utils/recordValidation';

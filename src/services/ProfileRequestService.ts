@@ -1,4 +1,4 @@
-import { doc, getDocFromServer, runTransaction } from 'firebase/firestore';
+import { doc, getDocFromServer, runTransaction } from './campusApi';
 import type { AcademicRecord, ProfileRequest } from '../models/AcademicProfile';
 import { academicRecord, directoryKey, isAcademicRecord, isProfileRequest } from '../utils/academicProfile';
 import { profileIdentity, type ProfileIdentity } from '../utils/profile';

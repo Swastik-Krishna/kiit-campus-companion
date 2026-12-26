@@ -1,4 +1,4 @@
-import { collection, doc, getDocsFromServer, runTransaction, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocsFromServer, runTransaction, writeBatch } from './campusApi';
 import { getIdTokenResult } from 'firebase/auth';
 import type { DirectoryStudent, ProfileRequest } from '../models/AcademicProfile';
 import { academicRecord, isDirectoryStudent, isProfileRequest } from '../utils/academicProfile';

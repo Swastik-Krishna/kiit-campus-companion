@@ -1,5 +1,3 @@
-import { getFirestore } from 'firebase/firestore';
-import { getFirebaseApp } from '../config/firebase';
 import { AuthService } from './AuthService';
 
 export function requireCampusUser(uid: string) {
@@ -10,5 +8,5 @@ export function requireCampusUser(uid: string) {
 
 export function getCampusFirestore(uid: string) {
   requireCampusUser(uid);
-  return getFirestore(getFirebaseApp());
+  return uid;
 }

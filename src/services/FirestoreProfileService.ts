@@ -1,5 +1,5 @@
 import { getIdTokenResult } from 'firebase/auth';
-import { doc, runTransaction } from 'firebase/firestore';
+import { doc, runTransaction } from './campusApi';
 import type { StudentProfile } from '../models/StudentProfile';
 import { academicRecord, applyDirectory, directoryKey, isAcademicRecord } from '../utils/academicProfile';
 import { isStoredProfile, profileIdentity } from '../utils/profile';
