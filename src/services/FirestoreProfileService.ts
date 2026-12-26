@@ -29,7 +29,7 @@ export function createFirestoreProfileService(uid: string): ProfileRemote {
     return runTransaction(db, async (transaction) => {
       const [snapshot, record] = await Promise.all([transaction.get(target), transaction.get(directory)]);
       const stored = snapshot.exists() ? snapshot.data() : null;
-      const roster = record.exists() ? record.data() : null;
+      const roster = record.data() ?? null;
       if (stored && !isStoredProfile(stored)) throw new Error('The Firestore profile has an invalid format.');
       if (roster && !isAcademicRecord(roster)) throw new Error('The directory record needs administrator correction.');
       if (!input && !stored && !roster) return null;
